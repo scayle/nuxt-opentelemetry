@@ -56,6 +56,13 @@ export default defineNuxtConfig({
 
 This module will instrument requests handled by Nitro according to [Semantic Conventions for HTTP Spans v1.26.0](https://github.com/open-telemetry/semantic-conventions/blob/v1.26.0/docs/http/http-spans.md#http-server)
 
+## Linking logs to traces
+
+With JSON logging enabled in [`@scayle/storefront-nuxt`](https://www.npmjs.com/package/@scayle/storefront-nuxt)
+(`storefront.log.json` or `NUXT_PUBLIC_STOREFRONT_LOG_JSON=true`), every server-side log line written while a traced
+request is handled carries the `trace_id` and `span_id` of the active span. Log backends can use these fields to link
+a log line to the trace this module exports.
+
 ## Module Configuration
 
 The internal module can be configured through module options or runtime environment variables. The following options are available.
