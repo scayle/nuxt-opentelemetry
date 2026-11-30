@@ -11,6 +11,7 @@ const module: (options: ModuleOptions) => NitroModule = (
     nitro.options.runtimeConfig.opentelemetry = defu(
       {
         pathBlocklist: undefined,
+        queryParamRedaction: '',
         pathReplace: undefined,
         responseHeaders: [],
         requestHeaders: [],

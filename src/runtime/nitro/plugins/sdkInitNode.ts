@@ -7,8 +7,18 @@ import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto'
 import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node'
 import { NitroInstrumentation } from '../../instrumentation'
 import { useRuntimeConfig } from 'nitropack/runtime'
-import { getReplace, getRouteName, getFilter } from '../../utils'
-import { nodeInstrumentations, setPathFilter } from '../nodeInstrumentations'
+import {
+  getReplace,
+  getRouteName,
+  getFilter,
+  getRedactedQueryParameterNames,
+  redactQueryParameters,
+} from '../../utils'
+import {
+  nodeInstrumentations,
+  setPathFilter,
+  setQueryRedaction,
+} from '../nodeInstrumentations'
 // @ts-expect-error import aliases are currently unable to be properly resolved during typechecking
 import { assets } from '#opentelemetry/public-assets'
 
@@ -27,6 +37,12 @@ export default defineNitroPlugin((_nitroApp: NitroApp) => {
   const filter = getFilter(config.opentelemetry.pathBlocklist)
   // Filter out static _nuxt requests
   setPathFilter((path) => ignorePath(path) || filter(path))
+  const redactedQueryParameterNames = getRedactedQueryParameterNames(
+    config.opentelemetry.queryParamRedaction,
+  )
+  setQueryRedaction(redactedQueryParameterNames, (query) =>
+    redactQueryParameters(query, redactedQueryParameterNames),
+  )
 
   // In this file we initialize the Node OpenTelemetry SDK and the OTLP Exporter
   const sdk = new NodeSDK({

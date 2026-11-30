@@ -232,6 +232,36 @@ describe('test instrumentation', async () => {
     expect(nitroSpan.status.code).toEqual(SpanStatusCode.ERROR) // 4xx errors should be reported as OK
   })
 
+  it('redacts listed query parameters', async () => {
+    instrumentation.setConfig({ queryParamRedaction: 'token' })
+
+    await $fetchRaw('/hello?token=secret&param=true')
+
+    const spans = memoryExporter.getFinishedSpans()
+
+    const { nitroSpan, httpSpan } = getImportantSpans(spans)
+    validateSpans(httpSpan, nitroSpan)
+
+    expect(nitroSpan.attributes).toMatchObject({
+      'url.path': '/hello',
+      'url.query': 'token=[REDACTED]&param=true',
+    })
+  })
+
+  it('redacts listed query parameters in the fallback route name', async () => {
+    instrumentation.setConfig({ queryParamRedaction: 'token' })
+
+    await $fetchRaw('/missing?token=secret')
+
+    const { nitroSpan, httpSpan } = getImportantSpans(
+      memoryExporter.getFinishedSpans(),
+    )
+    validateSpans(httpSpan, nitroSpan)
+
+    expect(nitroSpan.name).toBe('GET /missing?token=[REDACTED]')
+    expect(nitroSpan.attributes['http.route']).toBe('/missing?token=[REDACTED]')
+  })
+
   it('filtered routes', async () => {
     instrumentation.setConfig({
       ignoreRequestHook: (event) => getFilter('hello')(event.path),

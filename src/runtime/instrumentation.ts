@@ -35,6 +35,7 @@ import {
   ATTR_URL_SCHEME,
   ATTR_USER_AGENT_ORIGINAL,
 } from '@opentelemetry/semantic-conventions'
+import { getRedactedQueryParameterNames, redactQueryParameters } from './utils'
 
 interface NitroInstrumentationConfig {
   enabled?: boolean
@@ -44,6 +45,9 @@ interface NitroInstrumentationConfig {
 
   requestHeaders?: string[]
   responseHeaders?: string[]
+
+  /** Comma-separated query parameter names whose values are redacted in `url.query` */
+  queryParamRedaction?: string
 }
 
 declare module 'h3' {
@@ -146,9 +150,20 @@ export class NitroInstrumentation extends InstrumentationBase<NitroInstrumentati
   }
 
   getRouteName(event: H3Event) {
-    return this.routeNameHook
+    const route = this.routeNameHook
       ? (this.routeNameHook(event) ?? event.path)
       : event.path
+
+    // Without a matched route, the name falls back to `event.path`, which
+    // includes the query string. It ends up in the span name and `http.route`.
+    const queryIndex = route.indexOf('?')
+    if (queryIndex === -1) {
+      return route
+    }
+    return `${route.slice(0, queryIndex + 1)}${redactQueryParameters(
+      route.slice(queryIndex + 1),
+      getRedactedQueryParameterNames(this.getConfig().queryParamRedaction),
+    )}`
   }
 
   install(nitroApp: NitroApp): void {
@@ -298,7 +313,14 @@ export class NitroInstrumentation extends InstrumentationBase<NitroInstrumentati
 
               // Conditionally Required
               ...(url.search
-                ? { [ATTR_URL_QUERY]: url.search.substring(1) }
+                ? {
+                    [ATTR_URL_QUERY]: redactQueryParameters(
+                      url.search.substring(1),
+                      getRedactedQueryParameterNames(
+                        this.getConfig().queryParamRedaction,
+                      ),
+                    ),
+                  }
                 : {}),
 
               // Headers

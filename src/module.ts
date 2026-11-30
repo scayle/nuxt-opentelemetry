@@ -11,6 +11,25 @@ import { getPublicAssets, nitroSetup, prepareEntry } from './utils'
 export interface ModuleOptions {
   enabled: boolean
   pathBlocklist?: string
+  /**
+   * Comma-separated query parameter names whose values are replaced before
+   * spans are exported, for example `'token,email'`. The path and the
+   * parameter names stay visible. Names are matched case-sensitively.
+   *
+   * Covers `url.query` on the Nitro request span (value `[REDACTED]`, also in
+   * the span name and `http.route` when they fall back to the request path),
+   * `url.query` on incoming and `url.full` on outgoing
+   * `@opentelemetry/instrumentation-http` spans (value `REDACTED`, together
+   * with that instrumentation's built-in list), and `url.full` and `url.query`
+   * on `@opentelemetry/instrumentation-undici` spans (value `[REDACTED]`).
+   * The last two apply to the `node-server` preset only. On Vercel, spans that
+   * `@vercel/otel` creates for outgoing requests are not redacted. With
+   * `disableAutomaticInitialization`, only a `NitroInstrumentation` you create
+   * with this option is covered.
+   *
+   * Runtime environment variable: `NUXT_OPENTELEMETRY_QUERY_PARAM_REDACTION`.
+   */
+  queryParamRedaction?: string
   pathReplace?: [string, string]
   include?: string[]
   exclude?: string[]
@@ -35,6 +54,7 @@ export default defineNuxtModule<ModuleOptions>({
   defaults: {
     enabled: true,
     pathBlocklist: undefined,
+    queryParamRedaction: '',
     pathReplace: undefined,
     responseHeaders: [],
     requestHeaders: [],
@@ -51,6 +71,9 @@ export default defineNuxtModule<ModuleOptions>({
     nuxt.options.runtimeConfig.opentelemetry = defu(
       {
         pathBlocklist: undefined,
+        // Not `undefined`: Nitro serializes the runtime config as JSON, which
+        // drops the key, and environment variables only override existing keys.
+        queryParamRedaction: '',
         pathReplace: undefined,
         responseHeaders: [],
         requestHeaders: [],
