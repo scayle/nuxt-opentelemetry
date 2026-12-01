@@ -1,5 +1,21 @@
 # @scayle/nuxt-opentelemetry
 
+## 1.1.0
+
+### Minor Changes
+
+- Added the `queryParamRedaction` option, so query parameter values such as tokens no longer reach your OpenTelemetry backend in span attributes. It takes a comma-separated list of parameter names and replaces their values before spans are exported, while the path and the parameter names stay visible. Names are matched case-sensitively. It is empty by default, so nothing changes until you set it.
+
+  ```ts
+  export default defineNuxtConfig({
+    opentelemetry: {
+      queryParamRedaction: 'token,email',
+    },
+  })
+  ```
+
+  At runtime, set `NUXT_OPENTELEMETRY_QUERY_PARAM_REDACTION=token,email` instead. The option covers `url.query` on the Nitro request span, and its name and `http.route` when they fall back to the request path. With the `node-server` preset, it also covers the `@opentelemetry/instrumentation-http` spans (`url.query` and `url.full`, written as `REDACTED`, in addition to that instrumentation's built-in list) and the `@opentelemetry/instrumentation-undici` spans (`url.full` and `url.query`). With the Vercel preset, spans that `@vercel/otel` creates for outgoing requests are not redacted.
+
 ## 1.0.7
 
 ### Patch Changes
